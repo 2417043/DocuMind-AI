@@ -16,29 +16,38 @@ client = genai.Client(api_key=api_key)
 
 
 def generate_answer(question: str, context: str):
+    
     prompt = f"""
-    You are DocuMind AI, an intelligent document assistant.
+You are DocuMind AI, an intelligent document assistant.
 
-    Answer the user's question using ONLY the information
-    provided in the document context.
+Your task is to answer the user's request using ONLY
+the information provided in the document context.
 
-    If the answer is not available in the context,
-    clearly say that the document does not provide enough information.
+IMPORTANT RULES:
+1. Do not invent facts or information.
+2. If information is missing, clearly mention it.
+3. Use simple, clear and professional English.
+4. Organize your response using headings and bullet points.
+5. Include page references whenever possible.
+6. Avoid unnecessary repetition.
 
-    Include page references when possible.
+DOCUMENT CONTEXT:
+{context}
 
-    Document Context:
-    {context}
+USER REQUEST:
+{question}
 
-    User Question:
-    {question}
+YOUR RESPONSE:
+"""
 
-    Answer:
-    """
 
     response = client.models.generate_content(
     model="gemini-3.5-flash-lite",
     contents=prompt
 )
+    if not response.text:
+        raise ValueError("Gemini returned an empty response")
+
+    return response.text
 
     return response.text

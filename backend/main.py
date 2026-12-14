@@ -1,3 +1,4 @@
+from services.summarizer import summarize_document
 from services.llm_service import generate_answer
 from fastapi import FastAPI, UploadFile, File, HTTPException, Query
 from pydantic import BaseModel
@@ -258,3 +259,63 @@ def ask_question(
         "answer": answer,
         "sources": sources
     }
+
+
+
+@app.post("/summarize")
+async def summarize_pdf(file: UploadFile = File(...)):
+
+    # Check file extension
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are allowed"
+        )
+
+    # Read uploaded PDF
+    file_bytes = await file.read()
+
+    # Validate PDF
+    if not file_bytes.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid PDF file"
+        )
+
+    # Check file size (20 MB)
+    if len(file_bytes) > 20 * 1024 * 1024:
+        raise HTTPException(
+            status_code=413,
+            detail="PDF must be smaller than 20 MB"
+        )
+
+    try:
+        # Extract text from PDF
+        extracted_pages = extract_text_from_pdf(file_bytes)
+
+        if not extracted_pages or not any(
+            page["text"].strip() for page in extracted_pages
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="No extractable text found in PDF"
+            )
+
+        # Generate document summary
+        summary = summarize_document(extracted_pages)
+
+        return {
+            "filename": file.filename,
+            "total_pages": len(extracted_pages),
+            "summary": summary,
+            "message": "Document summarized successfully"
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Summarization failed: {str(e)}"
+        )
