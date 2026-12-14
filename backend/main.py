@@ -1,6 +1,7 @@
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from services.pdf_processor import extract_text_from_pdf
+from services.text_chunker import chunk_pages
 
 # Create FastAPI application
 app = FastAPI(
@@ -8,6 +9,7 @@ app = FastAPI(
     description="Intelligent Document Assistant using LLM and RAG",
     version="1.0.0"
 )
+
 
 # First API endpoint
 @app.get("/")
@@ -37,6 +39,7 @@ def about():
     }
 
 
+# PDF upload and text extraction endpoint
 @app.post("/upload-pdf")
 async def upload_pdf(file: UploadFile = File(...)):
 
@@ -65,17 +68,25 @@ async def upload_pdf(file: UploadFile = File(...)):
         )
 
     try:
+        # Extract text from PDF
         extracted_pages = extract_text_from_pdf(file_bytes)
 
+        # Divide extracted text into chunks
+        chunks = chunk_pages(extracted_pages)
+
+        # Calculate total characters
         total_text = "\n".join(
             page["text"] for page in extracted_pages
         )
 
+        # Return PDF details, pages, and chunks
         return {
             "filename": file.filename,
             "total_pages": len(extracted_pages),
             "total_characters": len(total_text),
-            "pages": extracted_pages
+            "total_chunks": len(chunks),
+            "pages": extracted_pages,
+            "chunks": chunks
         }
 
     except Exception:
